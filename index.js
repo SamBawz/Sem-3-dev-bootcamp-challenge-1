@@ -10,7 +10,6 @@ let backgroundEle = document.getElementById("background");
 let backgroundImage;
 let backgroundColor = "black";
 let audio = document.getElementById("magicNumber");
-backgroundEle.style.opacity = "0.7";
 
 //region setup
 const canvas = document.getElementById('canvas');
@@ -39,7 +38,7 @@ function init(alpha) {
 
 //region particles
 class LetterParticle {
-    constructor(text, color, fontSize, timeToLive = 10, x, y, endPosition, timeToMove = 3, growing = false) {
+    constructor(text, color, fontSize, timeToLive = 10, x, y, endPosition, timeToMove = 3, growing = false, strokeColor = "black") {
         this.text = text;
         this.color = color;
         this.x = x;
@@ -55,6 +54,7 @@ class LetterParticle {
             this.fontSize = fontSize;
         }
         this.alpha = 0.01;
+        this.strokeColor = strokeColor;
     }
 
     update() {
@@ -73,7 +73,7 @@ class LetterParticle {
         if (timeElapsed > this.timeToLive) {
             this.alpha -= 0.02;
         }
-        else if (this.alpha < 0.95) {
+        else if (Math.abs(this.alpha - 1) > 0.01) {
             this.alpha+=0.02;
         }
 
@@ -89,10 +89,11 @@ class LetterParticle {
 
     draw() {
         context.save();
-        context.font = this.fontSize + "px Eras Bold ITC";
-        context.lineWidth = this.fontSize / 50;
+        context.font = this.fontSize + "px Eras ITC";
+        //Stroke width
+        context.lineWidth = this.fontSize / 100;
         context.fillStyle = this.color;
-        context.strokeStyle = "#313131";
+        context.strokeStyle = this.strokeColor; //"#313131";
         context.strokeText(this.text, this.x - this.fontSize / 4, this.y + this.fontSize / 4)
         context.fillText(this.text, this.x - this.fontSize / 4, this.y + this.fontSize / 4);
         context.restore();
@@ -159,13 +160,13 @@ let angle = 2 * Math.PI / corners;
 let rotationVelocity = 0.05;
 
 class NonagonParticle {
-    constructor(x, y, size, color, rotate = true, scale = {x: 1, y: 1}) {
+    constructor(x, y, size, color, rotate = true, scale = {x: 1, y: 1}, alpha = 1) {
         this.x = x;
         this.y = y;
         this.maxSize = size;
         this.size = 1;
         this.color = color;
-        this.alpha = 1;
+        this.alpha = alpha;
         this.rotation = 0;
         this.rotate = rotate;
         this.scale = scale;
@@ -241,7 +242,7 @@ class WebParticle {
         context.strokeStyle = this.color;
         context.moveTo(1 / this.scale.x * this.startX, 1 / this.scale.y * this.startY);
         //context.lineTo(this.scale.x * this.endX, this.scale.y * this.endY);
-        context.lineTo(this.endX, 1 / (this.scale.y * this.endY));
+        context.lineTo(this.endX, this.endY);
         //console.log(1/ this.scale.y * this.endY);
         context.closePath();
         context.stroke();
@@ -429,22 +430,22 @@ class LineParticle {
         if (timeElapsed > this.timeToLive) {
             if(this.startX !== this.direction.x) {
                 let dx = this.startX - this.direction.x;
-                this.startX -= dx/30;
+                this.startX -= dx/8;
             }
             if(this.startY !== this.direction.y) {
                 let dy = this.startY - this.direction.y;
-                this.startY -= dy/30;
+                this.startY -= dy/8;
             }
             this.alpha-=0.005;
         }
         else {
             if(this.x !== this.direction.x) {
                 let dx = this.x - this.direction.x;
-                this.x -= dx/30;
+                this.x -= dx/21;
             }
             if(this.y !== this.direction.y) {
                 let dy = this.y - this.direction.y;
-                this.y -= dy/30;
+                this.y -= dy/21;
             }
         }
 
@@ -475,7 +476,7 @@ class LineParticle {
 
 let falling = false;
 class BallParticle {
-    constructor(x, y, size, fillColor, yFloor, rising = false) {
+    constructor(x, y, size, fillColor, yFloor, rising = false, circlePoint = null) {
         this.x = x;
         this.y = y;
         this.size = size;
@@ -486,10 +487,17 @@ class BallParticle {
         this.velocity = {x: 0, y: (yFloor - y) / 500};
         //this.maxVelocity = 10;
         this.rising = rising;
+        this.circlePoint = circlePoint;
+        this.radians = Math.random() * Math.PI * 2;
     }
 
     update() {
-        if (!this.rising) {
+        if(this.circlePoint !== null) {
+            this.radians += 0.03;
+            this.y += 13;
+            this.x = this.circlePoint + Math.cos(this.radians) * 175;
+        }
+        else if (!this.rising) {
             this.y += this.velocity.y;
             if (this.velocity.y <= 0) {
                 this.velocity.y+=2.5;
@@ -501,10 +509,10 @@ class BallParticle {
             //if(this.velocity.x > this.maxVelocity) {this.velocity.x = this.maxVelocity}
         }
         else {
-            this.y -= 20;
+            this.y -= 17;
         }
 
-        if(!falling && !this.rising) {
+        if(!falling && !this.rising && this.circlePoint === null) {
             this.x+=this.velocity.x;
 
             //Floor detection
@@ -546,24 +554,79 @@ class BallParticle {
 }
 
 class ImageParticle {
-    constructor(x,y, src, size, velocity = {x:0, y:0}) {
+    constructor(x,y, src, scale = {x: 1, y: 1}, velocity = {x:0, y:0}, endPosition) {
         this.x = x;
         this.y = y;
-        this.size = size;
+        this.scale = scale;
         this.velocity = velocity;
+        this.endPosition = endPosition;
         this.alpha = 1;
         this.image = new Image();
         this.image.src = src;
     }
     update() {
-        this.x += this.velocity.x;
-        this.y += this.velocity.y;
+        if(this.endPosition) {
+            if(this.x !== this.endPosition.x) {
+                let dx = this.x - this.endPosition.x;
+                this.x -= dx/50;
+            }
+            if(this.y !== this.endPosition.y) {
+                let dy = this.y - this.endPosition.y;
+                this.y -= dy/50;
+            }
+            //Hover effect
+            if (Math.abs(this.y - this.endPosition.y) < 5) {
+                this.endPosition.y -= Math.random() * 20 + Math.random() * -20;
+            }
+        }
+        else {
+            this.x += this.velocity.x;
+            this.y += this.velocity.y;
+        }
     }
     draw() {
         context.save();
-        context.scale(1.7, 1.7);
-        context.drawImage(this.image, this.x, this.y);
+        context.scale(this.scale.x, this.scale.y);
+        context.drawImage(this.image, 1 / this.scale.x * this.x, 1 / this.scale.y * this.y);
         context.restore();
+    }
+}
+
+class StarParticle {
+    constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+        this.size = Math.random() * 2;
+        this.maxSize = this.size * 2;
+        this.color = "white";
+        this.growing = Math.random() > 0.5;
+        this.alpha = 0.0025;
+    }
+
+    update() {
+        if (this.alpha !== 1) {
+            this.alpha+=0.0025;
+        }
+        if (this.growing) {
+            this.size += 0.1;
+            if (this.size >= this.maxSize) {
+                this.growing = false;
+                this.size = this.maxSize;
+            }
+        } else {
+            this.size -= 0.1;
+            if (this.size <= 0) {
+                this.growing = true;
+                this.size = 0.1;
+            }
+        }
+    }
+
+    draw() {
+        context.beginPath();
+        context.fillStyle = this.color;
+        context.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        context.fill();
     }
 }
 //endregion
@@ -575,9 +638,31 @@ function timer() {
 }
 
 function initOutro() {
-    scene5();
-
-
+    switch(selectedScene) {
+        case 0:
+            scene0();
+            break;
+        case 1:
+            scene1();
+            break;
+        case 2:
+            scene2();
+            break;
+        case 3:
+            scene3();
+            break;
+       case 4:
+           scene4();
+           break;
+        case 5:
+            scene5();
+            break;
+        case 6:
+            scene6();
+            break;
+        default:
+            break;
+    }
 /*
     setTimeout(() => {
         audio.play();
@@ -617,7 +702,7 @@ function clearScene(color, image, alpha) {
 
 function scene0() {
     clearScene("black", null, 1);
-    particlesArray.push(new LetterParticle("directed by JON WATTS", "white", 50, 5, canvas.width / 3, canvas.height / 2));
+    particlesArray.push(new LetterParticle("directed by JON WATTS", "white", 60, 5, canvas.width / 3, canvas.height / 2));
 
     setTimeout(() => {
         particlesArray.push(new CircleParticle(canvas.width / 2, canvas.height / 2, null,1, canvas.width, "#fff5e1"));
@@ -633,13 +718,14 @@ function scene0() {
 function scene1() {
     clearScene("#fff5e1", null, 0.08);
 
-    particlesArray.push(new LetterParticle("written by CHRIS MCKENNA & ERKIC SOMMERS", "black", 50, 2.5, canvas.width / 25, canvas.height / 15 * 14));
+    //Credit text
+    particlesArray.push(new LetterParticle("written by CHRIS MCKENNA & ERKIC SOMMERS", "#22262B", 60, 2.5, canvas.width / 25, canvas.height / 15 * 14));
 
+    //Vortex particles
     let particleTimer = setInterval(spawnParticle, 10);
     function spawnParticle() {
         Math.random() > 0.33 ? particlesArray.push(new VortexParticle(canvas.height + 300)) :
             Math.random() > 0.5 ? particlesArray.push(new VortexParticle(canvas.height + 150)) : particlesArray.push(new VortexParticle(canvas.height))
-
         if (particlesArray.length > 250) {
             clearInterval(particleTimer);
         }
@@ -653,26 +739,30 @@ function scene1() {
             particlesArray.push(new WebParticle(canvas.width / 2, canvas.height / 2, "black", i))
             particlesArray.push(new NonagonParticle(canvas.width / 2, canvas.height / 2, size, "black"));
         }
-        //particlesArray.push(new CircleParticle(canvas.width / 2, canvas.height / 2,"black" , 0, 200, "red", {x: canvas.width / 4, y: canvas.height / 4}));
-
-        particlesArray.push(new LetterParticle("3", "red", 650, 30, canvas.width / 2, canvas.height / 1.82, null, null, false));
-        particlesArray.push(new LetterParticle("3", "red", 650, 30, canvas.width / 2, canvas.height / 1.82, {
-            x: canvas.width / 3 * 2,
-            y: canvas.height / 1.82
+        particlesArray.push(new LetterParticle("3", "red", 650, 30, canvas.width / 2, canvas.height / 1.8, null, null, false));
+        particlesArray.push(new LetterParticle("3", "red", 650, 30, canvas.width / 2, canvas.height / 1.8, {
+            x: canvas.width / 4 * 3,
+            y: canvas.height / 1.8
         }, 7, false));
-        particlesArray.push(new LetterParticle("3", "red", 650, 30, canvas.width / 2, canvas.height / 1.82, {
-            x: canvas.width / 3,
-            y: canvas.height / 1.82
+        particlesArray.push(new LetterParticle("3", "red", 650, 30, canvas.width / 2, canvas.height / 1.8, {
+            x: canvas.width / 4,
+            y: canvas.height / 1.8
         }, 7, false));
-    }, 5500);
-
-    setTimeout(() => {
-        trailAlpha = 0.4;
-        zoomCanvas(1, 5, 0.02);
         setTimeout(() => {
-            scene2();
+            particlesArray.push(new LetterParticle("produced by KEVIN FEIGE, p.g.a.", "#22262B", 60, 9, canvas.width / 25, 75));
+            //Credit text
         }, 2000);
-    }, 13000);
+        setTimeout(() => {
+            trailAlpha = 0.4;
+            zoomCanvas(1, 5, 0.02);
+            setTimeout(() => {
+                scene2();
+                //New scene
+            }, 2000);
+            //Zooming in
+        }, 7500);
+        //Web explosion
+    }, 5500);
 }
 
 function scene2() {
@@ -689,6 +779,8 @@ function scene2() {
 
     particlesArray.push(new EyeParticle(canvas.width / 3, canvas.height / 2.75, 250, "white", false));
     particlesArray.push(new EyeParticle(canvas.width / 3 * 2, canvas.height / 2.75, 250,"white", true));
+
+    particlesArray.push(new LetterParticle("based on the comic book by STAN LEE", "white", 60, 2.5, canvas.width / 3.5, canvas.height / 15 * 14));
 
     setTimeout(() => {
         closing = true;
@@ -713,7 +805,7 @@ function scene2() {
 }
 
 function scene3() {
-    clearScene("#fff5e1", null, 0.5);
+    clearScene("#fff5e1", null, 0.4);
 
     /*
     //Zooming effect
@@ -743,8 +835,13 @@ function scene3() {
         falling = true;
         setTimeout(() => {
             scene4();
-        }, 1500);
-    }, 10000);
+        }, 1000);
+    }, 9800);
+
+    particlesArray.push(new LetterParticle("executive producer VICTORIA ALONSO", "#22262B", 60, 3, canvas.width / 25, 75))
+    setTimeout(() => {
+        particlesArray.push(new LetterParticle("executive producer AVI ARAD", "#22262B", 60, 7, canvas.width / 1.9, 75));
+    }, 4000);
 }
 
 function scene4() {
@@ -757,19 +854,19 @@ function scene4() {
     particlesArray.push(new BallParticle(canvas.width / 5 * 3.1, canvas.height * 1.75, 50, "purple", null, true));
     particlesArray.push(new BallParticle(canvas.width / 8, canvas.height * 2.5, 60, "yellow", null, true));
 
-    particlesArray.push(new ImageParticle(canvas.width / 7, canvas.height * 2, spidermanFalling.src, 10, {x: 0, y: -12}));
+    particlesArray.push(new ImageParticle(canvas.width / 4, canvas.height * 2, spidermanFalling.src, {x: 1.7, y: 1.7}, {x: 0, y: -11}));
 
     setTimeout(() => {
         //particlesArray.push(new LetterParticle("3", "red", 650, 5, canvas.width / 2, canvas.height / 1.82, null, null, false));
-        particlesArray.push(new LetterParticle("written by YOUR MOM", "black", 100, 6, canvas.width / 4, canvas.height * 1.5, {x: canvas.width / 4, y: canvas.height / 2}));
+        particlesArray.push(new LetterParticle("production designer DARREN GIFFORD", "black", 60, 7, canvas.width / 4, canvas.height * 1.5, {x: canvas.width / 4, y: canvas.height / 2}));
 
         setTimeout(() => {
             particlesArray.push(new CircleParticle(canvas.width / 2, canvas.height, null,1, canvas.width, "black"));
             setTimeout(() => {
                 scene5();
             }, 3000);
-        }, 3500);
-    }, 4000);
+        }, 4000);
+    }, 5000);
 
     //particlesArray.push(new LetterParticle("written by YOUR MOM", "black", 100, 5, canvas.width / 4, canvas.height * 1.5, {x: canvas.width / 4, y: canvas.height / 2}, 3));
 }
@@ -777,20 +874,108 @@ function scene4() {
 let angleTimer;
 function scene5() {
     clearScene("black", null, 0.3);
-    particlesArray.push(new CircleParticle(canvas.width / 2, canvas.height - 75, "white", 0.01, 200, "white", null, 0, Math.PI * 2, {x: 1, y: 0.15}, spidermanFalling.src));
 
-
-    angleTimer = setInterval(addAngle, 1);
-    function addAngle() {
-        angle+=0.0005;
+    for (let i = 0; i < 100; i++) {
+        particlesArray.push((new StarParticle()));
     }
 
-    corners = 10;
+    particlesArray.push(new CircleParticle(canvas.width / 2, 20, "white", 0.01, 200, "#fff5e1", null, 0, Math.PI * 2, {x: 1, y: 0.15}));
+    particlesArray.push(new ImageParticle(canvas.width / 2.35, -1500, spidermanFalling.src, {x: 0.5, y: 0.5}, {x: 0, y: 0}, {x: canvas.width / 2.35, y: canvas.height / 2.5}));
+
+    particlesArray.push(new BallParticle(canvas.width / 2, canvas.height * -2, 20, "red", null, true, canvas.width / 2));
+    particlesArray.push(new BallParticle(canvas.width / 2.2, canvas.height * -2.4, 15, "blue", null, true, canvas.width / 2));
+    particlesArray.push(new BallParticle(canvas.width / 1.9, canvas.height * -2.2, 17, "green", null, true, canvas.width / 2));
+    particlesArray.push(new BallParticle(canvas.width / 1.8, canvas.height * -2.8, 10, "purple", null, true, canvas.width / 2));
+    particlesArray.push(new BallParticle(canvas.width / 1.7, canvas.height * -2.6, 12, "yellow", null, true, canvas.width / 2));
+
+    corners = 20;
     let size = 0;
-    for (let i = 0; i < 12; i++) {
-        size += 100;
-        particlesArray.push(new WebParticle(canvas.width / 2, canvas.height - 75, "white", i, false, {x: 1, y: 0.15}, 0.05));
-        particlesArray.push(new NonagonParticle(canvas.width / 2, canvas.height - 75, size, "white", false, {x: 1, y: 0.15}));
+    for (let i = 0; i < 4; i++) {
+        size += 150;
+        //particlesArray.push(new WebParticle(canvas.width / 2, 20, "white", i, false, {x: 1, y: 0.15}, 0.1));
+        particlesArray.push(new NonagonParticle(canvas.width / 2, 20, size, "#fff5e1", false, {x: 1, y: 0.15}, 0.4));
+    }
+
+
+    //particlesArray.push(new LineParticle(0, canvas.height, 90, "black", {x: canvas.width, y: canvas.height}, 100));
+
+
+
+    angleTimer = setInterval(addAngle, 20);
+    function addAngle() {
+        //angle+=0.0004;
+        angle+=0.001;
+    }
+
+    setTimeout(() => {
+        particlesArray.push(new LetterParticle("music by MICHEAL GIACCHINO", "white", 60, 7, canvas.width / 3.2, canvas.height / 15 * 14));
+    }, 4000);
+
+    setTimeout(() => {
+        zoomCanvas(0.01, 10, 0.0075, canvas.width / 2, canvas.height / 4);
+        setTimeout(() => {
+            scene6();
+        }, 3000);
+    }, 9000);
+}
+
+function scene6() {
+    clearScene("black", null, 0.4);
+
+    createRandomLines(110, 25, 0.2);
+
+    setTimeout(() => {
+        particlesArray.push(new LetterParticle("SPIDER-", "red", 210, 9999, canvas.width / 8, -500, {x: canvas.width / 8, y: canvas.height /2}, 3, false, "white"));
+        particlesArray.push(new LetterParticle("MAN", "red", 210, 9999, canvas.width / 2, -500, {x: canvas.width / 2, y: canvas.height /2}, 4, false, "white"));
+        particlesArray.push(new LetterParticle("3", "red", 210, 9999, canvas.width / 1.275, -500, {x: canvas.width / 1.275, y: canvas.height /2}, 5, false, "white"));
+        setTimeout(() => {
+            audio.pause();
+            buttonContainerEle.style.opacity = "1";
+            buttonContainerEle.style.pointerEvents = "auto";
+            document.getElementById("background").style.opacity = "0.4";
+            canvas.style.border = "2px solid red";
+        }, 3750);
+    }, 3000);
+}
+
+function createRandomLines(interval = 250, amount = 10, lineWidth = 0.5) {
+    let timeoutTime = 0
+    for (let i = 0; i < amount; i++) {
+        setTimeout(() => {
+            let startPosition = {};
+            let endPosition = {};
+            //Verticaal
+            if (Math.random() > 0.5) {
+                //Omhoog
+                if (Math.random() > 0.5) {
+                    startPosition = {x: canvas.width * Math.random(), y: canvas.height};
+                    endPosition = {x: canvas.width * Math.random(), y: -500};
+                }
+                //Omlaag
+                else {
+                    startPosition = {x: canvas.width * Math.random(), y: 0};
+                    endPosition = {x: canvas.width * Math.random(), y: canvas.height + 500};
+                }
+            }
+            //Horizontaal
+            else {
+                //Link naar rechts
+                if (Math.random() > 0.5) {
+                    startPosition = {x: 0, y: canvas.height * Math.random()};
+                    endPosition = {x: canvas.width + 500, y: canvas.height * Math.random()};
+                }
+                //Rechts naar links
+                else {
+                    startPosition = {x: canvas.width, y: canvas.height * Math.random()};
+                    endPosition = {x: -500, y: canvas.height * Math.random()};
+                }
+            }
+            particlesArray.push(new LineParticle(startPosition.x, startPosition.y, lineWidth, "white", {
+                x: endPosition.x,
+                y: endPosition.y
+            }, 99999));
+        }, timeoutTime);
+        timeoutTime+=interval;
     }
 }
 
@@ -820,7 +1005,7 @@ function createGrid(gridHeight, timeToLive, xLineInterval, xOffset, yLineInterva
 }
 
 let zoomTimer
-function zoomCanvas(duration = 10, level = 1, interval = 0.001) {
+function zoomCanvas(duration = 10, level = 1, interval = 0.001, x = canvas.width / 2, y = canvas.height / 2) {
     //De tijd tussen elke zoom frame
     let zoomSpeed = duration;
     //1 is dubbel het zoom niveau
@@ -832,9 +1017,9 @@ function zoomCanvas(duration = 10, level = 1, interval = 0.001) {
     zoomTimer = setInterval(zoomIn, zoomSpeed);
     function zoomIn() {
         loopCount++;
-        context.translate(canvas.width / 2, canvas.height / 2);
+        context.translate(x, y);
         context.scale(1 + zoomInterval, 1 + zoomInterval);
-        context.translate(-canvas.width / 2, -canvas.height / 2);
+        context.translate(-x, -y);
         if(loopCount > loopMax) {
             clearInterval(zoomTimer)
         }
@@ -899,8 +1084,26 @@ function resetCanvas(imageSRC) {
     context.fillRect(0, 0, canvas.width, canvas.height);
 }
 
-document.getElementById("playButton").addEventListener("click", () => {
+let playButtonEle = document.getElementById("playButton");
+let buttonContainerEle = document.getElementById("centerButtonContainer");
+playButtonEle.addEventListener("click", () => {
+    document.getElementById("background").style.opacity = "0.005";
+    canvas.style.border = "2px solid darkred";
+    buttonContainerEle.style.opacity = "0";
+    buttonContainerEle.style.pointerEvents = "none";
     initOutro();
+});
+
+let zoomSliderEle = document.getElementById("zoomSlider");
+zoomSliderEle.addEventListener("change", () => {
+    let scaleLevel = parseInt(zoomSliderEle.value) / 10;
+    canvas.style.transform = "translate(-50%, -50%) scale(" + scaleLevel + ")";
+});
+
+let selectedScene = 0;
+let sceneNumberEle = document.getElementById("sceneNumber");
+sceneNumberEle.addEventListener("change", () => {
+    selectedScene = parseInt(sceneNumberEle.value);
 });
 //endregion
 

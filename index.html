@@ -6,14 +6,21 @@
     <link rel="stylesheet" href="index.css">
 </head>
 <body>
-<audio id="magicNumber">
-    <source src="De%20La%20Soul-The%20Magic%20Number.mp3" type="audio/mp3">
-</audio>
-<button id="playButton">Play</button>
-<a href='https://www.freepik.com/vectors/abstract'>Abstract vector created by rawpixel.com - www.freepik.com</a>
 <div id="background">
 </div>
+<audio id="magicNumber">
+    <source src="De%20La%20Soul-The%20Magic%20Number-cropped.mp3" type="audio/mp3">
+</audio>
+<div id="centerButtonContainer">
+    <div class="sceneSelector">
+        <p>SCENE:</p>
+        <input type="number" min="0" max="6" value="0" id="sceneNumber" class="button">
+    </div>
+    <button id="playButton" class="button">PLAY</button>
+</div>
+<input type="range" min="1" max="20" value="10" id="zoomSlider">
 <canvas id="canvas"></canvas>
+
 <!-- de module type maakt het mogelijk om andere js files te importen binnen deze file -->
 <script type="module" src="index.js"></script>
 </body>
